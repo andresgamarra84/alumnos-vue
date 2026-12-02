@@ -22,6 +22,7 @@
         @change="update(1, nota1)"
       >
         <option disabled :value="null">Sin Calificar</option>
+        <option v-if="!alumno.esConceptual" :value="parametros.codSinCalificar">Sin calificar</option>
         <option
           v-for="(op,k) in alumno.esConceptual ? parametros.codConceptuales : parametros.notaNumerica"
           :value="k"
@@ -44,6 +45,7 @@
         @change="update(2, nota2)"
       >
         <option disabled :value="null">Sin calificar</option>
+        <option v-if="!alumno.esConceptual" :value="parametros.codSinCalificar">Sin calificar</option>
         <option
           v-for="(op,k) in alumno.esConceptual ? parametros.codConceptuales : parametros.notaNumerica"
           :value="k"
@@ -68,9 +70,15 @@ const disabled2 = false//computed(() => !props.allowCalif[1] && !props.allowCali
 const nota1 = ref(null)
 const nota2 = ref(null)
 const emit = defineEmits(['update'])
+// En materias numéricas sin nota: el BE indica con esAusente si fue "Ausente" o "Sin calificar"
+function valorInicial(numerica, conceptual, esAusente) {
+  if (props.alumno.esConceptual) return conceptual
+  if (numerica !== null && numerica !== undefined) return numerica
+  return esAusente ? props.parametros.codAusente : props.parametros.codSinCalificar
+}
 onMounted(()=>{
-  nota1.value = props.alumno.esConceptual ? props.alumno.notaconceptual1 : props.alumno.notanumerica1
-  nota2.value = props.alumno.esConceptual ? props.alumno.notaconceptual2 : props.alumno.notanumerica2
+  nota1.value = valorInicial(props.alumno.notanumerica1, props.alumno.notaconceptual1, props.alumno.esAusente1)
+  nota2.value = valorInicial(props.alumno.notanumerica2, props.alumno.notaconceptual2, props.alumno.esAusente2)
 })
 function update(cuatri, value) {
   emit('update', props.alumno, cuatri, value)
