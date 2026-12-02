@@ -1,4 +1,12 @@
 <template>
+  <!-- Abrir otra pestaña del panel con la misma sesión -->
+  <div class="nueva-pestana">
+    <button type="button" class="btn-nueva-pestana" @click="abrirNuevaPestana">
+      <ExternalLink class="btn-nueva-pestana__icon" aria-hidden="true" />
+      Abrir panel en otra pestaña
+    </button>
+  </div>
+
   <!-- Notificaciones -->
   <div v-if="arrNotif.length > 0" class="margen-bottom">
     <h3 class="h3cabecera">Notificaciones</h3>
@@ -56,7 +64,8 @@ import InfoCard from '@/components/card/InfoCard.vue';
 import InfoCardGrid from '@/components/card/InfoCardGrid.vue';
 import InfoMeta from '@/components/card/InfoMeta.vue';
 import SectionHeader from '@/components/card/SectionHeader.vue';
-import { CalendarDays, Library, ClipboardList, Target, FileText, GraduationCap } from '@lucide/vue';
+import { CalendarDays, Library, ClipboardList, Target, FileText, GraduationCap, ExternalLink } from '@lucide/vue';
+import { useRouter } from 'vue-router';
 
 //import { showModal } from '@/services/uiBus'
 const { tienePermiso } = usePermisos()
@@ -65,6 +74,15 @@ const arrInscrMaterias = ref([]);
 const arrConfig = ref({});
 const arrAusentes = ref([]);
 const collapsedAusentes = ref(false);
+
+const router = useRouter()
+
+// window.open SIN 'noopener': el navegador copia el sessionStorage (token incluido)
+// a la pestaña nueva, así no hay que volver a loguearse. Después cada pestaña
+// es independiente (cerrar sesión en una no afecta a la otra).
+const abrirNuevaPestana = () => {
+  window.open(router.resolve('/admin/inicio').href, '_blank')
+}
 
 const puedeVerAusentes = computed(() => tienePermiso('novedades_ausentes', 'novedades_all'))
 
@@ -153,6 +171,22 @@ onMounted(async () => {
 }
 .notif-banner__icon { font-size: 1.1rem; line-height: 1.4; }
 .notif-banner__text { margin: 0; flex: 1 1 auto; }
+
+.nueva-pestana { display: flex; justify-content: flex-end; margin-bottom: 16px; }
+.btn-nueva-pestana {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  color: var(--color-texto-principal);
+  background: var(--color-fondo-secundario);
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-nueva-pestana:hover { border-color: var(--color-acento); }
+.btn-nueva-pestana__icon { width: 16px; height: 16px; flex-shrink: 0; }
 
 .tramites-grid { display: flex; flex-wrap: wrap; gap: 10px; }
 .tramite-chip {

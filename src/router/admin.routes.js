@@ -56,6 +56,10 @@ export default [
                 component: () => import ('@/views/admin/sections/estudiantes/SolicitudesConstanciasView.vue')
             },
             {
+                path: 'graduados',
+                component: () => import('@/views/admin/sections/estudiantes/GraduadosView.vue')
+            },
+            {
                 path: 'nuevoEstudiante',
                 component: () => import('@/views/admin/sections/estudiantes/NuevoEstudianteView.vue')
             },
@@ -146,6 +150,10 @@ export default [
             {
                 path: 'fobaIncompleto',
                 component: () => import('@/views/admin/sections/cursos/FobaIncompletoView.vue')
+            },
+            {
+                path: 'matriculaEstudiantes',
+                component: () => import('@/views/admin/sections/cursos/MatriculaEstudiantesView.vue')
             },
             {
                 path: 'pdfHorarios',
