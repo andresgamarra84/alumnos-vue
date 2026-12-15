@@ -266,6 +266,22 @@
         </option>
       </select>
     </div>
+    <div class="col-4">
+      <label>Carrera:</label>
+      <select v-model="carreraSeleccionada">
+        <option :value="null">(Todas)</option>
+        <option v-for="c in carreras" :key="c.codigo" :value="c.codigo">
+          {{ c.nombre }}
+        </option>
+      </select>
+    </div>
+    <div class="col-4">
+      <label>Año:</label>
+      <select v-model="anioSeleccionado">
+        <option :value="null">(Todos)</option>
+        <option v-for="a in aniosCarrera" :key="a" :value="a">{{ a }}º año</option>
+      </select>
+    </div>
   </div>
   <div class="small mt-2 ms-2 d-flex align-items-center gap-2">
     <span class="leyenda-ausente"></span> Docente ausente en la semana en curso
@@ -359,9 +375,10 @@ onMounted(async () => {
   // Carga inicial con el spinner de la grilla en lugar del global
   cargandoGrilla.value = true
   try {
-    const [c, a, m, p, i] = await Promise.all([
-      getCursos(), getAulas(), getMaterias(), getProfesores(), getInstrumentos()
+    const [c, a, m, p, i, ca] = await Promise.all([
+      getCursos(), getAulas(), getMaterias(), getProfesores(), getInstrumentos(), getCarreras()
     ])
+    carreras.value = ca ?? []
     // Si la API no devuelve datos, valores vacíos para que la vista no se rompa al renderizar
     cursos.value = c ?? []
     aulas.value = a ?? {}
@@ -392,15 +409,48 @@ watch(
     updGrilla()
   }
 )
-// Filtro de profesor o de curso (uno a la vez, ver watchers abajo); null = sin filtrar
+// Filtro de profesor o de curso (uno a la vez, ver watchers abajo); null = sin filtrar.
+// El filtro de carrera/año se suma a los anteriores (null = sin filtrar)
 const aplicarFiltros = () => {
   const profesor = profesorSeleccionado.value
   const curso = cursoSeleccionado.value
+  const plCarrera = plHorariosCarrera.value
   grillaHorarios.value.forEach(v => {
     v.show = (profesor === null || profesor === v.codProfesor) &&
-             (curso === null || curso === v.codCurso)
+             (curso === null || curso === v.codCurso) &&
+             (plCarrera === null || plCarrera.has(Number(v.codPlHorarios)))
   })
 }
+
+// Filtro de carrera y/o año: el backend resuelve materiascarreras -> cursosmaterias -> codplhorarios
+// (solo materias Normal y Esp. Institucional / Alternativo). Los años del combo dependen de la carrera.
+const carreras = ref([])
+const carreraSeleccionada = ref(null)
+const anioSeleccionado = ref(null)
+const aniosCarrera = ref([])
+const plHorariosCarrera = ref(null) // Set de codPlHorarios, o null sin filtro
+let ultimoPedidoCarrera = 0
+const updFiltroCarrera = async () => {
+  const pedido = ++ultimoPedidoCarrera
+  try {
+    const r = await getPlHorariosByCarrera()
+    if (pedido !== ultimoPedidoCarrera) return
+    aniosCarrera.value = r?.anios ?? []
+    // Si el año elegido no existe en la carrera nueva, vuelve a (Todos); ese cambio dispara otro pedido
+    if (anioSeleccionado.value !== null && !aniosCarrera.value.includes(anioSeleccionado.value)) {
+      anioSeleccionado.value = null
+      return
+    }
+    plHorariosCarrera.value = (carreraSeleccionada.value === null && anioSeleccionado.value === null)
+      ? null
+      : new Set((r?.codPlHorarios ?? []).map(Number))
+    aplicarFiltros()
+  } catch (e) {
+    if (pedido === ultimoPedidoCarrera) showToast(e.message || 'No se pudo aplicar el filtro de carrera', 'error')
+  }
+}
+watch([carreraSeleccionada, anioSeleccionado], updFiltroCarrera)
+onMounted(updFiltroCarrera)
 watch([profesorSeleccionado, cursoSeleccionado], aplicarFiltros)
 // Los filtros son excluyentes: elegir un docente vuelve el curso a (Todos) y viceversa
 watch(profesorSeleccionado, (v) => { if (v !== null) cursoSeleccionado.value = null })
@@ -485,6 +535,24 @@ const getCursos = async () => {
   const r = await api.get({
     entity: "cursos",
     action: "getCursos"
+  }, { spinner: false })
+  return r.payload
+}
+const getCarreras = async () => {
+  const r = await api.get({
+    entity: "carreras",
+    action: "getCarreras"
+  }, { spinner: false })
+  return r.payload
+}
+const getPlHorariosByCarrera = async () => {
+  const r = await api.get({
+    entity: "cursoshorarios",
+    action: "getPlHorariosByCarrera",
+    payload: {
+      codCarrera: carreraSeleccionada.value ?? 0,
+      anio: anioSeleccionado.value ?? 0
+    }
   }, { spinner: false })
   return r.payload
 }

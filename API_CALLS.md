@@ -16,7 +16,7 @@ Rol: lo decide el backend por el token (`api.js` solo manda `Authorization: Bear
 
 Auditoría base: 2026-11-03, 247 puntos de llamada en `src` (excluye `composables/useApiClient.js` y `useMesas.js`, sin importadores, y `MateriasView_old.vue`, sin ruta).
 
-## Rol: admin (139 llamados)
+## Rol: admin (140 llamados)
 
 | entity | action | método | routes.php | vistas |
 |---|---|---|---|---|
@@ -32,7 +32,7 @@ Auditoría base: 2026-11-03, 247 puntos de llamada en `src` (excluye `composable
 | carreras | addCarrera | POST | OK | CarrerasView |
 | carreras | delCarrera | POST | OK | CarrerasView |
 | carreras | getCarreraInfo | GET | OK | CarrerasView |
-| carreras | getCarreras | GET | OK | CarrerasView, GraduadosView, PlanesEstudioView |
+| carreras | getCarreras | GET | OK | CarrerasView, GrillaHorariosView, GraduadosView, PlanesEstudioView |
 | carreras | getCarrerasAlumno | GET | OK | ReservasVacanteView |
 | carreras | updCarrera | POST | OK | CarrerasView |
 | carrusel | addItemCarrusel | POST | OK | CarruselView |
@@ -58,6 +58,7 @@ Auditoría base: 2026-11-03, 247 puntos de llamada en `src` (excluye `composable
 | cursoshorarios | getGrilla | GET | OK | GrillaHorariosView |
 | cursoshorarios | getHorariosByCurso | GET | OK | ResumenInscriptosView |
 | cursoshorarios | getInfoCursoHorario | GET | OK | GrillaHorariosView |
+| cursoshorarios | getPlHorariosByCarrera | GET | OK | GrillaHorariosView |
 | cursoshorarios | updPositionCH | POST | OK | GrillaHorariosView |
 | cursoshorarios | updWidthCH | POST | OK | GrillaHorariosView |
 | correo | cancelarProgramado | POST | OK | PreinscripcionesCorreoView |
