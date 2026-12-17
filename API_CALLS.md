@@ -75,7 +75,9 @@ Auditoría base: 2026-11-03, 247 puntos de llamada en `src` (excluye `composable
 | docentes | nuevoDocente | POST | FALTA | NuevoDocenteView |
 | docingresantes | enviarClave | POST | OK | PreinscripcionesDocumentacionView |
 | docingresantes | getFichaPDF | GET | OK | PreinscripcionesDocumentacionView |
+| docingresantes | getHistorialAnterior | GET | OK | PreinscripcionesDocumentacionView |
 | docingresantes | getList | GET | OK | PreinscripcionesDocumentacionView |
+| docingresantes | traspasarHistorial | POST | OK | PreinscripcionesDocumentacionView |
 | docingresantes | updDocumentacion | POST | OK | PreinscripcionesDocumentacionView |
 | estudiantes | addEstudiante | POST | OK | NuevoEstudianteView |
 | estudiantes | getGraduados | GET | OK | GraduadosView |

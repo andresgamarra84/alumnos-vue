@@ -23,6 +23,7 @@
           <span class="ing-card__meta">DNI {{ item.nrodoc }} · {{ item.email }}</span>
         </div>
         <div class="ing-card__badges">
+          <span v-if="item.codAlumnoAnterior" class="badge-estado badge-estado--reinc">Reincorporación</span>
           <span v-if="item.esEspera" class="badge-estado badge-estado--espera">Lista de espera</span>
           <span v-if="item.tieneClave" class="badge-estado badge-estado--ok">Con clave</span>
           <span class="badge-estado badge-estado--neutro">{{ item.docs.numDocs }}/{{ item.docs.docs.length }} archivos</span>
@@ -34,6 +35,55 @@
         <div class="datos">
           <div><span class="datos__label">Fecha de nacimiento</span>{{ item.fechaNac }} ({{ item.edad }} años)</div>
           <div><span class="datos__label">Carrera</span>{{ item.tipoIngreso[0] }} ({{ item.instrumento }})</div>
+        </div>
+
+        <!-- Reincorporación: historial académico del perfil anterior (deleted = 5) -->
+        <div v-if="item.codAlumnoAnterior" class="anterior">
+          <div class="anterior__head">
+            <span class="anterior__titulo">Perfil anterior</span>
+            <button
+              v-if="historiales[item.codAlumno] === undefined"
+              type="button"
+              class="btn btn-outline-secondary btn-sm"
+              @click="cargarHistorial(item)"
+            >
+              Ver historial
+            </button>
+          </div>
+          <template v-if="historiales[item.codAlumno]">
+            <div class="anterior__meta">
+              {{ historiales[item.codAlumno].apellido }}, {{ historiales[item.codAlumno].nombre }}
+              · DNI {{ historiales[item.codAlumno].nrodoc }}
+              · ingreso {{ historiales[item.codAlumno].fechaIngreso }}
+            </div>
+            <p v-if="historiales[item.codAlumno].carreras.length === 0" class="sin-archivo">
+              El perfil anterior no tiene carreras (sin historial o ya traspasado).
+            </p>
+            <template v-else>
+              <table class="anterior__tabla">
+                <thead>
+                  <tr><th>Carrera</th><th>Instrumento</th><th>Ingreso</th><th>Estado</th><th>Cursadas</th><th>Exámenes</th></tr>
+                </thead>
+                <tbody>
+                  <tr v-for="c in historiales[item.codAlumno].carreras" :key="c.codAlumnosCarreras">
+                    <td>{{ c.carrera }}</td>
+                    <td>{{ c.instrumento }}</td>
+                    <td>{{ c.fechaIngreso }}</td>
+                    <td>{{ c.finalizada ? 'Finalizada' : (c.activa ? 'Activa' : 'Baja') }}</td>
+                    <td>{{ c.cursadas }}</td>
+                    <td>{{ c.examenes }}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="anterior__acciones">
+                <span class="anterior__nota">Se traspasan las carreras con sus cursadas, exámenes, reservas y egresos. Las carreras conservan su estado.</span>
+                <button type="button" class="btn btn-accion btn-accion--planilla btn-sm" @click="traspasarHistorial(item)">
+                  Traspasar al perfil actual
+                </button>
+              </div>
+            </template>
+          </template>
+          <p v-else-if="historiales[item.codAlumno] === null" class="sin-archivo">No se encontró el perfil anterior.</p>
         </div>
 
         <div class="docs">
@@ -275,6 +325,36 @@ const enviarClave = async (k) => {
   }
 }
 
+// Reincorporaciones: historial del perfil anterior. codAlumno (actual) -> historial | null (no encontrado)
+const historiales = reactive({})
+
+const cargarHistorial = async (item) => {
+  const { ok, payload } = await api.get({
+    entity: 'docingresantes',
+    action: 'getHistorialAnterior',
+    payload: { codAlumno: item.codAlumno }
+  })
+  if (ok) historiales[item.codAlumno] = payload ?? null
+}
+
+const traspasarHistorial = async (item) => {
+  const hist = historiales[item.codAlumno]
+  const { ok } = await showModal(
+    `¿Confirma el traspaso de ${hist.carreras.length} carrera(s) del perfil anterior a ${item.apellido}, ${item.nombre}? Las cursadas y exámenes pasan con ellas.`,
+    1,
+    'Traspasar historial'
+  )
+  if (!ok) return
+  const r = await api.post({
+    entity: 'docingresantes',
+    action: 'traspasarHistorial',
+    payload: { codAlumno: item.codAlumno }
+  })
+  if (!r.ok) return
+  showToast(`Se traspasaron ${r.payload?.carrerasTraspasadas ?? 0} carrera(s).`, 'success')
+  await cargarHistorial(item)
+}
+
 const addToList = () => {
   const emails = arrDocIng.value.filter(i => i.addToMailList).map(i => i.email)
   navigator.clipboard.writeText(emails.join(","))
@@ -419,6 +499,11 @@ onMounted(() => {
   color: #c58a14;
   border-color: rgba(230, 160, 30, 0.4);
 }
+.badge-estado--reinc {
+  background: rgba(47, 128, 192, 0.15);
+  color: #2f80c0;
+  border-color: rgba(47, 128, 192, 0.4);
+}
 .badge-estado--neutro {
   background: transparent;
   color: var(--color-texto-secundario);
@@ -445,6 +530,62 @@ onMounted(() => {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--color-texto-secundario);
+}
+
+/* Perfil anterior (reincorporaciones) */
+.anterior {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid rgba(47, 128, 192, 0.4);
+  border-radius: 8px;
+  background: var(--color-fondo-principal);
+}
+.anterior__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.anterior__titulo {
+  font-weight: 500;
+}
+.anterior__meta,
+.anterior__nota {
+  font-size: 0.85rem;
+  color: var(--color-texto-secundario);
+}
+.anterior__tabla {
+  width: 100%;
+  font-size: 0.85rem;
+  border-collapse: collapse;
+}
+.anterior__tabla th,
+.anterior__tabla td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--color-borde);
+  text-align: left;
+}
+.anterior__tabla th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-texto-secundario);
+  font-weight: 500;
+}
+.anterior__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+@media (max-width: 576px) {
+  .anterior__tabla {
+    display: block;
+    overflow-x: auto;
+  }
 }
 
 .docs {
