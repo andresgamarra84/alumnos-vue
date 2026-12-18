@@ -120,14 +120,32 @@
     </div>
   </div>
 
-  <!-- Clonar las mesas listadas a una única fecha -->
-  <form v-if="mesasVisibles.length > 0" class="row g-3 mb-4 align-items-end" @submit.prevent="clonarMesas">
+  <!-- Clonar las mesas tildadas a una única fecha -->
+  <form v-if="arrMesas.length > 0" class="row g-3 mb-4 align-items-end" @submit.prevent="clonarMesas">
     <div class="col-12 col-md-6">
-      <label class="form-label" for="fechaClonado">Clonar las mesas listadas ({{ mesasVisibles.length }}) al día:</label>
+      <label class="form-label" for="fechaClonado">Clonar las mesas tildadas al día:</label>
       <input id="fechaClonado" type="date" class="form-control" v-model="fechaClonado" required />
     </div>
     <div class="col-12 col-md-6">
-      <button type="submit" class="btn btn-outline-primary" :disabled="clonando">Clonar mesas</button>
+      <button type="submit" class="btn btn-outline-primary" :disabled="clonando || mesasTildadas.length === 0">
+        Clonar mesas ({{ mesasTildadas.length }})
+      </button>
+    </div>
+    <div class="col-12">
+      <label>
+        <input
+          type="checkbox"
+          class="form-check-input me-2"
+          :checked="todasTildadas"
+          :indeterminate="!todasTildadas && mesasVisibles.some(m => codMesasTildadas.includes(m.codigo))"
+          :disabled="mesasVisibles.length === 0"
+          @change="tildarTodas($event.target.checked)"
+        />
+        Seleccionar todas las mesas
+      </label>
+      <span v-if="tildadasOcultas > 0" class="text-muted small ms-3">
+        {{ tildadasOcultas }} tildada(s) no se ven por el filtro de docente, pero también se clonan.
+      </span>
     </div>
   </form>
 
@@ -149,6 +167,13 @@
   >
     <!-- Código -->
     <div class="col-md-1">
+      <input
+        type="checkbox"
+        class="form-check-input me-2"
+        :value="mesa.codigo"
+        v-model="codMesasTildadas"
+        :aria-label="`Seleccionar mesa ${mesa.codigo}`"
+      />
       <a href="#" @click.prevent="downloadActa(mesa.codigo)">
         {{ mesa.codigo }}
       </a>
@@ -357,16 +382,28 @@ const mesaVisible = (mesa) => {
   )
 }
 
-/* CLONADO: copia las mesas visibles (respeta el filtro por docente) */
+/* CLONADO: copia las mesas tildadas. El filtro por docente no las destilda, así se pueden juntar
+   mesas de distintos docentes; "Seleccionar todas" actúa solo sobre las visibles */
 const mesasVisibles = computed(() => arrMesas.value.filter(mesaVisible))
+const codMesasTildadas = ref([])
+const mesasTildadas = computed(() => arrMesas.value.filter(m => codMesasTildadas.value.includes(m.codigo)))
+const tildadasOcultas = computed(() => mesasTildadas.value.filter(m => !mesaVisible(m)).length)
+const todasTildadas = computed(() =>
+  mesasVisibles.value.length > 0 && mesasVisibles.value.every(m => codMesasTildadas.value.includes(m.codigo))
+)
+const tildarTodas = (tildar) => {
+  const visibles = mesasVisibles.value.map(m => m.codigo)
+  const resto = codMesasTildadas.value.filter(c => !visibles.includes(c))
+  codMesasTildadas.value = tildar ? [...resto, ...visibles] : resto
+}
 const fechaClonado = ref("")
 const clonando = ref(false)
 const clonarMesas = async () => {
-  if (clonando.value) return
+  if (clonando.value || mesasTildadas.value.length === 0) return
   clonando.value = true
   try {
     const fecha = fechaClonado.value
-    const codMesas = mesasVisibles.value.map(m => m.codigo)
+    const codMesas = mesasTildadas.value.map(m => m.codigo)
     const { ok } = await showModal(
       `¿Confirma que desea clonar ${codMesas.length} mesa(s) al ${toDisplayDate(fecha)}? Se copian con el mismo horario y docentes, sin los estudiantes inscriptos.`,
       1
@@ -385,6 +422,7 @@ const clonarMesas = async () => {
     )
     // Muestra el día de destino con las mesas nuevas
     fechaClonado.value = ""
+    codMesasTildadas.value = []
     filtro.value.desde = filtro.value.hasta = fecha
     await listMesas()
   } catch (e) {
@@ -445,6 +483,8 @@ const listMesas = async (criterio=0) => {
     payload: filtro.value,
   })
   arrMesas.value = payload
+  // Al reordenar se conservan las tildadas; en una búsqueda nueva, solo las que siguen en el listado
+  codMesasTildadas.value = mesasTildadas.value.map(m => m.codigo)
   if (!arrDocentesMesas.value.includes(filtroDocente.value)) filtroDocente.value = ""
 }
 
