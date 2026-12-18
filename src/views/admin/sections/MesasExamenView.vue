@@ -120,6 +120,17 @@
     </div>
   </div>
 
+  <!-- Clonar las mesas listadas a una única fecha -->
+  <form v-if="mesasVisibles.length > 0" class="row g-3 mb-4 align-items-end" @submit.prevent="clonarMesas">
+    <div class="col-12 col-md-6">
+      <label class="form-label" for="fechaClonado">Clonar las mesas listadas ({{ mesasVisibles.length }}) al día:</label>
+      <input id="fechaClonado" type="date" class="form-control" v-model="fechaClonado" required />
+    </div>
+    <div class="col-12 col-md-6">
+      <button type="submit" class="btn btn-outline-primary" :disabled="clonando">Clonar mesas</button>
+    </div>
+  </form>
+
   <!-- Encabezado -->
   <div v-if="arrMesas.length > 0" class="row fw-bold text-center border-bottom py-2">
     <div class="col-md-1" @click="listMesas(0)">Mesa</div>
@@ -344,6 +355,43 @@ const mesaVisible = (mesa) => {
     a.nombreProf === filtroDocente.value &&
     filtroAutoridades.value.includes(a.tipoAutoridad)
   )
+}
+
+/* CLONADO: copia las mesas visibles (respeta el filtro por docente) */
+const mesasVisibles = computed(() => arrMesas.value.filter(mesaVisible))
+const fechaClonado = ref("")
+const clonando = ref(false)
+const clonarMesas = async () => {
+  if (clonando.value) return
+  clonando.value = true
+  try {
+    const fecha = fechaClonado.value
+    const codMesas = mesasVisibles.value.map(m => m.codigo)
+    const { ok } = await showModal(
+      `¿Confirma que desea clonar ${codMesas.length} mesa(s) al ${toDisplayDate(fecha)}? Se copian con el mismo horario y docentes, sin los estudiantes inscriptos.`,
+      1
+    )
+    if (!ok) return
+    const r = await api.post({
+      entity: "mesasexamen",
+      action: "clonarMesas",
+      payload: { codMesas, fecha },
+    })
+    if (!r.ok) return
+    const { clonadas, omitidas } = r.payload
+    showToast(
+      `Mesas clonadas: ${clonadas}.` + (omitidas ? ` Omitidas porque ya existían en esa fecha: ${omitidas}.` : ""),
+      "success"
+    )
+    // Muestra el día de destino con las mesas nuevas
+    fechaClonado.value = ""
+    filtro.value.desde = filtro.value.hasta = fecha
+    await listMesas()
+  } catch (e) {
+    showToast(e.message || "No se pudieron clonar las mesas", "error")
+  } finally {
+    clonando.value = false
+  }
 }
 
 /* FUNCIONES */

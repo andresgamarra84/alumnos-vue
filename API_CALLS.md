@@ -119,6 +119,7 @@ Auditoría base: 2026-11-03, 247 puntos de llamada en `src` (excluye `composable
 | mesasexamen | addMesa | POST | OK | MesasExamenView |
 | mesasexamen | addProfesor | POST | OK | MesasExamenView |
 | mesasexamen | borrarProfesor | POST | OK | MesasExamenView |
+| mesasexamen | clonarMesas | POST | OK | MesasExamenView |
 | mesasexamen | delMesa | POST | OK | MesasExamenView |
 | mesasexamen | descargarCitaciones | GET | OK | MesasExamenView |
 | mesasexamen | getActaMesa | GET | OK | MesasExamenView |
