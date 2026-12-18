@@ -6,7 +6,7 @@
 			<div style='padding-left:20px' class='col-12 col-md-6'>
 				<div v-for='info in item.horarios' style='padding:5px 0;'>
 					<div>{{info.dia}} {{info.horario[0]}} a {{info.horario[1]}}</div>
-					<div>Aula {{info.aula}}, Sede {{info.sede}}</div>
+					<div>{{ nombreAula(info.aula) }}, Sede {{info.sede}}</div>
 				</div>
 			</div>
 			<div class='col-12 text-end' v-if='item.actividades'><a v-on:click="setActividades(key)">Ver actividades</a></div>
@@ -29,6 +29,7 @@
 <script setup>
     import { ref, onMounted } from 'vue'
     import { api } from '@/api/api'
+    import { nombreAula } from '@/helpers/aulas'
     import { showToast } from '@/services/uiBus'
     const cursos = ref([])
 	const totalHoras = ref(0)

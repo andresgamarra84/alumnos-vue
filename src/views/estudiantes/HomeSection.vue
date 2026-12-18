@@ -74,7 +74,7 @@
           <div class="chips">
             <InfoChip v-for="it in item.infoCurso.horarios" :key="it.dia">
               {{ it.dia }} {{ it.horario }}
-              <template #secondary>Aula {{ it.aula }} · Sede {{ it.sede }}</template>
+              <template #secondary>{{ nombreAula(it.aula) }} · Sede {{ it.sede }}</template>
             </InfoChip>
           </div>
           <div class="stats">
@@ -323,6 +323,7 @@
 <script setup>
 import { ref, onMounted, computed} from 'vue';
 import { api } from '../../api/api.js'; // Ajusta path a tu api.js
+import { nombreAula } from '@/helpers/aulas'
 import { showModal, showToast } from '@/services/uiBus'
 import InfoCard from '@/components/card/InfoCard.vue';
 import InfoCardGrid from '@/components/card/InfoCardGrid.vue';

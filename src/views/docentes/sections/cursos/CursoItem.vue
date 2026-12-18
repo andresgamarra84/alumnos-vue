@@ -8,7 +8,7 @@
       class="col-12 text-muted"
     >
       {{ info.dia }} de {{ info.horario[0] }} a {{ info.horario[1] }},
-      Aula {{ info.aula }} – Sede {{ info.sede }}
+      {{ nombreAula(info.aula) }} – Sede {{ info.sede }}
     </div>
     <template v-if="puedeAgregarExternos">
       <div class='col-6 text-center mt-4'><a @click='addExternal(0)'>Agregar oyente</a></div>
@@ -49,6 +49,7 @@
 <script setup>
 import { showModal, showToast } from '@/services/uiBus'
 import { api } from '@/api/api';
+import { nombreAula } from '@/helpers/aulas'
 import ListaAlumnos from './ListaAlumnos.vue'
 import AlumnoItem from './AlumnoItem.vue';
 const props = defineProps({

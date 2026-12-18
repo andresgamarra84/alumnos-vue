@@ -92,7 +92,7 @@
             >
               <span>
                 <strong>{{ h.dia }}</strong> de {{ h.horario[0] }} a {{ h.horario[1] }}
-                <span class="text-muted"> — Aula {{ h.aula }} ({{ h.sede }})</span>
+                <span class="text-muted"> — {{ nombreAula(h.aula) }} ({{ h.sede }})</span>
               </span>
               <button v-if="puedeEditar" type="button" class="btn btn-sm btn-outline-danger" @click="delCHFromPlHorarios(i)">
                 Quitar
@@ -359,6 +359,7 @@
 import { ref, onMounted, watch, computed, inject } from 'vue'
 import CursoItem from '@/views/admin/components/CursoItem.vue'
 import { api } from '@/api/api'
+import { nombreAula } from '@/helpers/aulas'
 import { showModal, showToast } from '@/services/uiBus'
 import { usePermisos } from '@/composables/usePermisos'
 
