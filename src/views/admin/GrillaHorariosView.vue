@@ -81,22 +81,64 @@
         </section>
 
         <!-- Horarios -->
-        <section class="form-section" v-if="!cursoForm.tipos.instrumento && !cursoForm.tipos.armonico">
+        <section class="form-section">
           <h6 class="section-title">Horarios</h6>
 
           <ul class="list-group mb-3" v-if="cursoForm.horarios?.length">
             <li
               class="list-group-item d-flex justify-content-between align-items-center"
               v-for="(h, i) in cursoForm.horarios"
-              :key="i"
+              :key="h.codCH"
             >
+              <!-- Edición de este horario; los demás días del curso no cambian -->
+              <form v-if="horarioEdit?.codCH === h.codCH" class="row g-2 w-100" @submit.prevent="saveHorario">
+                <div class="col-6">
+                  <label class="form-label" for="editDia">Día</label>
+                  <select id="editDia" class="form-select" v-model="horarioEdit.dia">
+                    <option v-for="(d, k) in arrDias" :key="k" :value="Number(k)">{{ d }}</option>
+                  </select>
+                </div>
+                <div class="col-6">
+                  <label class="form-label" for="editSede">Sede</label>
+                  <select id="editSede" class="form-select" v-model="horarioEdit.sede" @change="horarioEdit.t = null">
+                    <option value="S">Santa Fe</option>
+                    <option value="A">Anchorena</option>
+                  </select>
+                </div>
+                <div class="col-12">
+                  <label class="form-label" for="editAula">Aula</label>
+                  <select id="editAula" class="form-select" v-model="horarioEdit.t" required>
+                    <option :value="null" disabled>Seleccionar</option>
+                    <option v-for="(aula, k) in aulas[horarioEdit.sede]" :key="k" :value="k">{{ aula }}</option>
+                  </select>
+                </div>
+                <div class="col-6">
+                  <label class="form-label" for="editDesde">Desde</label>
+                  <select id="editDesde" class="form-select" v-model="horarioEdit.l" @change="ajustarDuracion(horarioEdit)">
+                    <option v-for="(hora, k) in horarios" :key="k" :value="k">{{ hora }}</option>
+                  </select>
+                </div>
+                <div class="col-6">
+                  <label class="form-label" for="editHasta">Hasta</label>
+                  <select id="editHasta" class="form-select" v-model="horarioEdit.w">
+                    <option v-for="n in TOTAL_COLUMNS - horarioEdit.l" :key="n" :value="n">{{ horaDeBloque(horarioEdit.l + n) }}</option>
+                  </select>
+                </div>
+                <div class="col-12 d-flex justify-content-end gap-2">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" @click="horarioEdit = null">Cancelar</button>
+                  <button type="submit" class="btn btn-sm btn-primary">Guardar horario</button>
+                </div>
+              </form>
+              <template v-else>
               <span>
                 <strong>{{ h.dia }}</strong> de {{ h.horario[0] }} a {{ h.horario[1] }}
                 <span class="text-muted"> — {{ nombreAula(h.aula) }} ({{ h.sede }})</span>
               </span>
-              <button v-if="puedeEditar" type="button" class="btn btn-sm btn-outline-danger" @click="delCHFromPlHorarios(i)">
-                Quitar
-              </button>
+              <div v-if="puedeEditar" class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-primary" @click="editarHorario(h)">Editar</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" @click="delCHFromPlHorarios(i)">Quitar</button>
+              </div>
+              </template>
             </li>
           </ul>
           <p class="text-muted small mb-3" v-else>Sin horarios asignados.</p>
@@ -220,14 +262,77 @@
         <template v-if="puedeEditar">
           <button type="button" class="btn btn-outline-danger me-auto" @click="borrarCurso">Borrar curso</button>
           <button type="button" class="btn btn-outline-secondary" @click="closeModal">Cancelar</button>
-          <button type="button" class="btn btn-primary" @click="saveCurso">Guardar cambios</button>
+          <button type="button" class="btn btn-primary" :disabled="!!horarioEdit" :title="horarioEdit ? 'Guarde o cancele primero el horario en edición' : null" @click="saveCurso">Guardar cambios</button>
         </template>
         <button v-else type="button" class="btn btn-outline-secondary ms-auto" @click="closeModal">Cerrar</button>
       </div>
 
     </div>
   </div>
+  <!-- Alta de curso en el día y sede que se están viendo -->
+  <div
+    v-if="showModalNuevo"
+    class="modal-backdrop-custom d-flex justify-content-center align-items-center"
+    @click.self="closeModalNuevo"
+  >
+    <form class="modal-card-bootstrap" @submit.prevent="crearCurso">
+      <div class="modal-header-custom">
+        <div>
+          <h5 class="mb-0">Agregar curso</h5>
+          <span class="text-muted small">{{ arrDias[diaSeleccionado] }} — Sede {{ sedeSeleccionada === 'S' ? 'Santa Fe' : 'Anchorena' }}</span>
+        </div>
+        <button type="button" class="btn-close" aria-label="Cerrar" @click="closeModalNuevo"></button>
+      </div>
+      <div class="modal-body-custom">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label" for="nuevoCurso">Curso *</label>
+            <select id="nuevoCurso" class="form-select" v-model="nuevoCurso.codCurso" required>
+              <option :value="null" disabled>Seleccionar</option>
+              <option v-for="c in cursos" :key="c.codigo" :value="c.codigo">{{ c.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="nuevoProfesor">Profesor</label>
+            <select id="nuevoProfesor" class="form-select" v-model="nuevoCurso.codProfesor">
+              <option :value="null">A designar</option>
+              <option v-for="p in profesores" :key="p.codigo" :value="p.codigo">{{ p.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="nuevoAula">Aula *</label>
+            <select id="nuevoAula" class="form-select" v-model="nuevoCurso.t" required>
+              <option :value="null" disabled>Seleccionar</option>
+              <option v-for="(aula, i) in aulas[sedeSeleccionada]" :key="i" :value="i">{{ aula }}</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="nuevoInicio">Desde</label>
+            <select id="nuevoInicio" class="form-select" v-model="nuevoCurso.l">
+              <option v-for="(hora, i) in horarios" :key="i" :value="i">{{ hora }}</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="nuevoDuracion">Hasta</label>
+            <select id="nuevoDuracion" class="form-select" v-model="nuevoCurso.w">
+              <option v-for="w in TOTAL_COLUMNS - nuevoCurso.l" :key="w" :value="w">{{ horaDeBloque(nuevoCurso.l + w) }}</option>
+            </select>
+          </div>
+        </div>
+        <p class="text-muted small mb-0 mt-3">
+          Se crea oculto y con la inscripción cerrada. Al guardar se abre el detalle para completar los demás datos y habilitarlo.
+        </p>
+      </div>
+      <div class="modal-footer-custom">
+        <button type="button" class="btn btn-outline-secondary ms-auto" @click="closeModalNuevo">Cancelar</button>
+        <button type="submit" class="btn btn-primary" :disabled="creandoCurso">Crear curso</button>
+      </div>
+    </form>
+  </div>
   <h3 class="cabecera">Grilla de horarios de cursos</h3>
+  <button v-if="puedeEditar" type="button" class="btn btn-primary mb-3" :disabled="cargandoGrilla" @click="openModalNuevo">
+    + Agregar curso
+  </button>
   <div class="row">
     <div class="col-4">
       <label>Dia:</label>
@@ -601,26 +706,84 @@ const openCursoModal = async (codPlHorarios) => {
     payload: {codigo: codPlHorarios}
   })
   cursoForm.value = r.payload
+  cursoForm.value.horarios = horariosValidos(r.payload)
+  horarioEdit.value = null
   cursoForm.value.tipos = hydrateTiposFromMask(cursoForm.value.materias.tipo)
   showModalCurso.value = true
   showHistorial.value = false
   loadHistorialProfesores(codPlHorarios)
 }
 
+// Un curso sin horarios llega del backend con una fila vacía (codCH 0)
+const horariosValidos = (info) => (info?.horarios ?? []).filter(h => h.codCH)
+
+// Relee solo los horarios, para no perder los demás cambios del formulario sin guardar, y la grilla
+const refrescarHorarios = async () => {
+  const codigo = cursoForm.value.codPlHorarios
+  const r = await api.get({
+    entity: "cursoshorarios",
+    action: "getInfoCursoHorario",
+    payload: { codigo }
+  })
+  if (r.ok && cursoForm.value.codPlHorarios === codigo) cursoForm.value.horarios = horariosValidos(r.payload)
+  await updGrilla()
+}
+
+// Horario en edición (uno por vez): l = bloque de inicio, t = índice del aula, w = duración
+const horarioEdit = ref(null)
+const ajustarDuracion = (h) => {
+  h.w = Math.max(1, Math.min(h.w, TOTAL_COLUMNS - h.l))
+}
+const editarHorario = (h) => {
+  horarioEdit.value = {
+    codCH: h.codCH,
+    dia: h.codDia,
+    sede: h.codSede,
+    l: h.l,
+    t: aulas.value[h.codSede]?.[h.t] ? h.t : null,
+    w: h.w
+  }
+  ajustarDuracion(horarioEdit.value)
+}
+const saveHorario = async () => {
+  const { instrumento, armonico } = cursoForm.value.tipos
+  const aviso = instrumento || armonico
+    ? " Los turnos ya asignados a estudiantes no se mueven: habrá que revisarlos."
+    : ""
+  const ok = await showModal("¿Confirma que desea cambiar este horario del curso?" + aviso, 1)
+  if (!ok.ok) return
+  try {
+    const r = await api.post({
+      entity: "cursoshorarios",
+      action: "updHorarioCH",
+      payload: { ...horarioEdit.value }
+    })
+    if (!r.ok) return
+    horarioEdit.value = null
+    showToast("Horario actualizado", "success")
+    await refrescarHorarios()
+  } catch (e) {
+    showToast(e.message || 'No se pudo actualizar el horario', 'error')
+  }
+}
+
 const addCHToPlHorarios = async () => {
   const curso = grillaHorarios.value.find(ch=>ch.codPlHorarios === cursoForm.value.codPlHorarios)
   const ok = await showModal("¿Confirma que desea agregar el día al curso?", 1)
   if (ok.ok) {
-    const r = api.post({
+    // Copia aula y horario del bloque visible en la grilla; si el curso ya no está en ese día, del primero que tenga
+    const base = cursoForm.value.horarios[0]
+    const r = await api.post({
       entity: "cursoshorarios",
       action: "addCHToPlHorarios",
       payload: {
-        codPlHorarios: curso.codPlHorarios,
-        posicion: curso.posicion,
+        codPlHorarios: cursoForm.value.codPlHorarios,
+        posicion: curso?.posicion ?? { l: base?.l ?? 0, t: base?.t ?? 0, w: base?.w ?? 4 },
         dia: nuevoDia.value,
-        sede: sedeSeleccionada.value
+        sede: curso ? sedeSeleccionada.value : (base?.codSede ?? sedeSeleccionada.value)
       },
     })
+    if (r.ok) await refrescarHorarios()
   }
   nuevoDia.value = null;
 }
@@ -637,6 +800,7 @@ const delCHFromPlHorarios = async (i) => {
     })
     if (r.ok) {
       cursoForm.value.horarios.splice(i, 1)
+      await updGrilla()
     }
   }
 
@@ -651,8 +815,10 @@ const saveCurso = async () => {
     const curso = grillaHorarios.value.find(ch=>ch.codPlHorarios === c.codPlHorarios)
     const profesor = profesores.value.find(p=>p.codigo === c.codProfesor)
     c.materias.tipo = tipoMateria
-    c.nombreProf = profesor.nombre
-    c.codCH = curso.codCH 
+    // "A designar" puede no figurar en la lista de docentes
+    const nombreProf = profesor?.nombre ?? 'A designar'
+    c.nombreProf = nombreProf
+    c.codCH = curso?.codCH // undefined si el curso ya no tiene horario en el día y sede visibles
     const r = await api.post({
       entity: "planillahorarios",
       action: "updPlHorarios",
@@ -666,7 +832,7 @@ const saveCurso = async () => {
           codCurso: c.codCurso,
           codPlHorarios: c.codPlHorarios,
           nombreCurso: c.nombreCurso,
-          nombreProf: profesor.nombre,
+          nombreProf,
           posicion: curso.posicion,
           tipoMateria: tipoMateria
         }
@@ -750,6 +916,55 @@ const borrarCurso = async () => {
 const closeModal = () => {
   showModalCurso.value = false
 }
+
+//-----------------ALTA DE CURSO EN LA GRILLA--------------------//
+const showModalNuevo = ref(false)
+const creandoCurso = ref(false)
+// l = bloque de inicio, t = índice del aula, w = duración (bloques de 30 minutos)
+const nuevoCursoVacio = () => ({ codCurso: null, codProfesor: null, t: null, l: 0, w: 4 })
+const nuevoCurso = ref(nuevoCursoVacio())
+const horaDeBloque = (bloque) => {
+  const minutos = BASE_CONFIG.startHour * 60 + bloque * 30
+  return `${Math.floor(minutos / 60)}:${minutos % 60 ? '30' : '00'}`
+}
+// Al atrasar el inicio, la duración no puede pasarse del final de la grilla
+watch(() => nuevoCurso.value.l, (l) => {
+  nuevoCurso.value.w = Math.min(nuevoCurso.value.w, TOTAL_COLUMNS - l)
+})
+const openModalNuevo = () => {
+  nuevoCurso.value = nuevoCursoVacio()
+  showModalNuevo.value = true
+}
+const closeModalNuevo = () => {
+  if (!creandoCurso.value) showModalNuevo.value = false
+}
+const crearCurso = async () => {
+  if (creandoCurso.value) return
+  creandoCurso.value = true
+  try {
+    const r = await api.post({
+      entity: "planillahorarios",
+      action: "addPlHorarios",
+      payload: {
+        ...nuevoCurso.value,
+        dia: diaSeleccionado.value,
+        sede: sedeSeleccionada.value
+      }
+    })
+    if (!r.ok) return
+    showModalNuevo.value = false
+    showToast("Curso agregado", "success")
+    // Sin filtros, para que el curso nuevo quede a la vista
+    profesorSeleccionado.value = cursoSeleccionado.value = null
+    carreraSeleccionada.value = anioSeleccionado.value = null
+    await updGrilla()
+    await openCursoModal(r.payload.codPlHorarios)
+  } catch (e) {
+    showToast(e.message || 'No se pudo completar el alta del curso', 'error')
+  } finally {
+    creandoCurso.value = false
+  }
+}
 const getDias = async () => {
   const r = await api.get({
     entity: "data",
@@ -772,7 +987,10 @@ onMounted(async () => {
 })
 
 const onKey = (e) => {
-  if (e.key === 'Escape') closeModal()
+  if (e.key === 'Escape') {
+    closeModal()
+    closeModalNuevo()
+  }
 }
 
 //-----------------CODIGO DE DRAG-DROP-------------------------------------//

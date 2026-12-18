@@ -59,6 +59,7 @@ Auditoría base: 2026-11-03, 247 puntos de llamada en `src` (excluye `composable
 | cursoshorarios | getHorariosByCurso | GET | OK | ResumenInscriptosView |
 | cursoshorarios | getInfoCursoHorario | GET | OK | GrillaHorariosView |
 | cursoshorarios | getPlHorariosByCarrera | GET | OK | GrillaHorariosView |
+| cursoshorarios | updHorarioCH | POST | OK | GrillaHorariosView |
 | cursoshorarios | updPositionCH | POST | OK | GrillaHorariosView |
 | cursoshorarios | updWidthCH | POST | OK | GrillaHorariosView |
 | correo | cancelarProgramado | POST | OK | PreinscripcionesCorreoView |
@@ -135,6 +136,7 @@ Auditoría base: 2026-11-03, 247 puntos de llamada en `src` (excluye `composable
 | novedades | addNovedad | POST | OK | NovedadesView |
 | novedades | delNovedad | POST | OK | NovedadesView |
 | novedades | getNovedades | GET | OK | NovedadesView |
+| planillahorarios | addPlHorarios | POST | OK | GrillaHorariosView |
 | planillahorarios | delCurso | POST | OK | GrillaHorariosView |
 | planillahorarios | getCursosByTipoMateria | GET | OK | HorariosInstrumentoView |
 | planillahorarios | getCursosVigentes | GET | OK | MesasExamenView |
