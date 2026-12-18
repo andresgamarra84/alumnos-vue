@@ -78,6 +78,7 @@
         type="date"
         class="form-control"
         v-model="filtro.desde"
+        @change="filtro.hasta = filtro.desde"
       />
     </div>
 
